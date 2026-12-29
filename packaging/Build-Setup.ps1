@@ -4,9 +4,9 @@ param(
     [Parameter(Mandatory)][string]$PythonRoot,
     [Parameter(Mandatory)][string]$SitePackages,
     [Parameter(Mandatory)][string]$ToolsDir,
-    [Parameter(Mandatory)][string]$ModelCache,
+    [string]$ModelCache,
     [string]$OutputDir = (Join-Path $PSScriptRoot '..\dist'),
-    [string]$Version = '1.0.0'
+    [string]$Version = '1.0.1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,21 +15,42 @@ $compilerPath = (Resolve-Path -LiteralPath $Compiler).Path
 $python = (Resolve-Path -LiteralPath $PythonRoot).Path
 $packages = (Resolve-Path -LiteralPath $SitePackages).Path
 $tools = (Resolve-Path -LiteralPath $ToolsDir).Path
-$model = (Resolve-Path -LiteralPath (Join-Path $ModelCache 'models--Systran--faster-whisper-base')).Path
 $payload = New-Item -ItemType Directory -Path (Join-Path $OutputDir ('payload-' + [Guid]::NewGuid().ToString('N'))) -Force
 $release = $payload.Parent.FullName
 
-function Copy-Tree([string]$From, [string]$To) {
-    & robocopy.exe $From $To /E /MT:8 /R:1 /W:1 /XD __pycache__ /XF *.pyc /NFL /NDL /NJH /NJS /NP
+function Copy-Tree([string]$From, [string]$To, [string[]]$Exclude = @()) {
+    $excludedDirs = @('__pycache__') + $Exclude
+    & robocopy.exe $From $To /E /MT:8 /R:1 /W:1 /XD @excludedDirs /XF *.pyc /NFL /NDL /NJH /NJS /NP
     if ($LASTEXITCODE -ge 8) { throw "Dosyalar kopyalanamadı: $From" }
 }
 
-Copy-Tree $python (Join-Path $payload.FullName 'python')
-Copy-Tree $packages (Join-Path $payload.FullName 'python\Lib\site-packages')
-Copy-Tree $model (Join-Path $payload.FullName 'modeller\models--Systran--faster-whisper-base')
+Copy-Tree $python (Join-Path $payload.FullName 'python') @(
+    (Join-Path $python 'Scripts')
+    (Join-Path $python 'include')
+    (Join-Path $python 'libs')
+    (Join-Path $python 'Lib\site-packages')
+    (Join-Path $python 'Lib\ensurepip')
+    (Join-Path $python 'Lib\idlelib')
+    (Join-Path $python 'Lib\venv')
+)
+Copy-Tree $packages (Join-Path $payload.FullName 'python\Lib\site-packages') @(
+    (Get-ChildItem -LiteralPath $packages -Directory | Where-Object Name -Match '^pip($|-.*\.dist-info$)').FullName
+)
+
+$definitions = @("/DPayloadDir=$($payload.FullName)", "/DInstallerVersion=$Version")
+if ($ModelCache) {
+    $model = (Resolve-Path -LiteralPath (Join-Path $ModelCache 'models--Systran--faster-whisper-base')).Path
+    Copy-Tree $model (Join-Path $payload.FullName 'modeller\models--Systran--faster-whisper-base')
+    $definitions += '/DBundleBaseModel'
+}
 $toolTarget = New-Item -ItemType Directory -Path (Join-Path $payload.FullName 'araclar')
 foreach ($name in @('ffmpeg.exe', 'ffprobe.exe', 'node.exe')) {
     Copy-Item -LiteralPath (Join-Path $tools $name) -Destination $toolTarget.FullName
+}
+Get-ChildItem -LiteralPath $tools -File -Filter '*.dll' | Copy-Item -Destination $toolTarget.FullName
+$ffmpegLicense = Join-Path $tools 'FFmpeg-LICENSE.txt'
+if (Test-Path -LiteralPath $ffmpegLicense) {
+    Copy-Item -LiteralPath $ffmpegLicense -Destination $toolTarget.FullName
 }
 foreach ($name in @('app.py', 'engine.py')) {
     Copy-Item -LiteralPath (Join-Path $source $name) -Destination $payload.FullName
@@ -43,7 +64,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Başlatıcı derlenemedi.' }
 $runtime = Join-Path $payload.FullName 'python\python.exe'
 & $runtime -E -B -c 'import tkinter, faster_whisper, yt_dlp'
 if ($LASTEXITCODE -ne 0) { throw 'Paketlenen Python bağımlılıkları yüklenemedi.' }
+foreach ($name in @('ffmpeg.exe', 'ffprobe.exe')) {
+    & (Join-Path $toolTarget.FullName $name) -version | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Paketlenen araç çalıştırılamadı: $name" }
+}
 
-& $compilerPath "/DPayloadDir=$($payload.FullName)" "/DInstallerVersion=$Version" "/O$release" (Join-Path $PSScriptRoot 'Setup.iss')
+& $compilerPath @definitions "/O$release" (Join-Path $PSScriptRoot 'Setup.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Setup.exe derlenemedi.' }
 Get-Item -LiteralPath (Join-Path $release 'Setup.exe')

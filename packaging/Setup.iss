@@ -2,7 +2,7 @@
   #error Specify /DPayloadDir=<path to the staged application>
 #endif
 #ifndef InstallerVersion
-  #define InstallerVersion "1.0.0"
+  #define InstallerVersion "1.0.1"
 #endif
 
 [Setup]
@@ -15,7 +15,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 MinVersion=10.0.22000
 OutputBaseFilename=Setup
-Compression=lzma2/fast
+Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\Yerel Video Analizi.exe
@@ -30,7 +30,9 @@ Source: "{#PayloadDir}\app.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\engine.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\python\*"; DestDir: "{app}\python"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PayloadDir}\araclar\*"; DestDir: "{app}\araclar"; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifdef BundleBaseModel
 Source: "{#PayloadDir}\modeller\*"; DestDir: "{app}\modeller"; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
 
 [Icons]
 Name: "{userdesktop}\Yerel Video Analizi"; Filename: "{app}\Yerel Video Analizi.exe"; WorkingDir: "{app}"

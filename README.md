@@ -4,7 +4,7 @@ Windows'ta tek bir Instagram Reels, YouTube veya TikTok videosunu indirir. Bağl
 
 ## Windows 11 kurulumu
 
-[Releases](../../releases) bölümünden `Setup.exe` dosyasını indirip açın. Kurucu uygulamayı hesabınıza kurar ve masaüstüne **Yerel Video Analizi** kısayolunu ekler. Python, FFmpeg, Node.js ve Whisper `base` modeli paketle gelir. Farklı bir Whisper modeli seçtiğinizde ilk kullanım için internet gerekir.
+[Releases](../../releases) bölümünden `Setup.exe` dosyasını indirip açın. Kurucu uygulamayı hesabınıza kurar ve masaüstüne **Yerel Video Analizi** kısayolunu ekler. Python, FFmpeg, FFprobe ve Node.js paketle gelir. Bir Whisper modelini ilk kez kullanırken internet gerekir. Model indirildikten sonra yerel dosyaları aynı modelle çevrimdışı işleyebilirsiniz.
 
 ## Kaynak koddan çalıştırma
 
@@ -57,14 +57,14 @@ Kaynaklar: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [faster-whisper](https://
 
 ## Windows kurucusunu derleme
 
-[Inno Setup](https://jrsoftware.org/inno-setup/downloads), Tkinter içeren 64 bit Python, `Kur.bat` ile hazırlanmış `.venv`, FFmpeg/FFprobe, Node.js ve Whisper `base` model önbelleği gerekir. `base` önbelleğini oluşturmak için uygulamada bir yerel dosyayı `base` modeliyle yazıya dökün.
+[Inno Setup](https://jrsoftware.org/inno-setup/downloads), Tkinter içeren 64 bit Python, `Kur.bat` ile hazırlanmış `.venv`, FFmpeg/FFprobe ve Node.js gerekir. Ortak DLL kullanan [FFmpeg derlemesinin](https://www.gyan.dev/ffmpeg/builds/) `bin` klasöründeki DLL dosyalarını FFmpeg ve FFprobe ile birlikte `araclar` klasörüne koyun. Lisans dosyasını `FFmpeg-LICENSE.txt` adıyla aynı klasöre ekleyebilirsiniz.
 
 Derleyici, Python kurulum dizini ve araçların konumunu kendi sisteminize göre verin.
 
 ```powershell
 .\packaging\Build-Setup.ps1 -Compiler 'C:\Inno Setup 6\ISCC.exe' `
   -PythonRoot 'C:\Python313' -SitePackages '.\.venv\Lib\site-packages' `
-  -ToolsDir '.\araclar' -ModelCache '.\modeller'
+  -ToolsDir '.\araclar'
 ```
 
-Kurucu `dist\Setup.exe` olarak üretilir.
+Kurucu `dist\Setup.exe` olarak üretilir. Çevrimdışı ilk kullanım için `base` modeli de kurucuya eklenecekse `-ModelCache '.\modeller'` parametresini verin. Bu önbelleği hazırlamak için uygulamada bir yerel dosyayı `base` modeliyle yazıya dökün.
