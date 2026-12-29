@@ -2,11 +2,11 @@
 
 Vidtips, Windows'ta yerel videolardan ve desteklenen tekil Instagram Reels, YouTube veya TikTok bağlantılarından JPG/PNG kare ve zaman damgalı TXT/SRT transkript üretir.
 
-[Sürüm geçmişi ve yama notları](CHANGELOG.md)
+[Sürüm geçmişi ve yama notları](CHANGELOG.md) · [Üçüncü taraf bileşenleri](THIRD_PARTY.md)
 
 ## Windows 11 kurulumu
 
-[Releases](../../releases) bölümünden `Setup.exe` dosyasını indirip açın. Kurucu uygulamayı hesabınıza kurar ve masaüstüne **Vidtips** kısayolunu ekler. Python, FFmpeg, FFprobe, FFplay ve Node.js paketle gelir. Bir Whisper modelini ilk kez kullanırken internet gerekir. Model indirildikten sonra yerel dosyaları aynı modelle çevrimdışı işleyebilirsiniz.
+[Releases](../../releases) bölümünde Windows kurucusu yayımlandığında `Setup.exe` dosyasını indirip açın. Kurucu uygulamayı hesabınıza kurar ve masaüstüne **Vidtips** kısayolunu ekler. Python, FFmpeg, FFprobe, FFplay ve Node.js paketle gelir. Kurulumda ağ bağlantısı gerekmez. Bir Whisper modelini ilk kez kullanırken yalnızca seçilen model indirilir. Model indirildikten sonra yerel dosyaları aynı modelle çevrimdışı işleyebilirsiniz.
 
 ## Kaynak koddan çalıştırma
 

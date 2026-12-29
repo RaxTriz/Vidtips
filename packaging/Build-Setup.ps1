@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)][string]$ToolsDir,
     [string]$ModelCache,
     [string]$OutputDir = (Join-Path $PSScriptRoot '..\dist'),
-    [string]$Version = '1.1.0'
+    [string]$Version = '1.1.1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,26 +18,38 @@ $tools = (Resolve-Path -LiteralPath $ToolsDir).Path
 $payload = New-Item -ItemType Directory -Path (Join-Path $OutputDir ('payload-' + [Guid]::NewGuid().ToString('N'))) -Force
 $release = $payload.Parent.FullName
 
-function Copy-Tree([string]$From, [string]$To, [string[]]$Exclude = @()) {
+function Copy-Tree([string]$From, [string]$To, [string[]]$Exclude = @(), [string[]]$Files = @()) {
     $excludedDirs = @('__pycache__') + $Exclude
-    & robocopy.exe $From $To /E /MT:8 /R:1 /W:1 /XD @excludedDirs /XF *.pyc /NFL /NDL /NJH /NJS /NP
+    $excludedFiles = @('*.pyc', '*.pdb', '*.lib', '*.a', '*.h', '*.hpp', '*.pxd') + $Files
+    & robocopy.exe $From $To /E /MT:8 /R:1 /W:1 /XD @excludedDirs /XF @excludedFiles /NFL /NDL /NJH /NJS /NP
     if ($LASTEXITCODE -ge 8) { throw "Dosyalar kopyalanamadı: $From" }
 }
 
-Copy-Tree $python (Join-Path $payload.FullName 'python') @(
-    (Join-Path $python 'Scripts')
-    (Join-Path $python 'include')
-    (Join-Path $python 'libs')
+$runtimeDir = New-Item -ItemType Directory -Path (Join-Path $payload.FullName 'python')
+foreach ($name in @('python.exe', 'pythonw.exe', 'python3.dll', 'LICENSE.txt')) {
+    Copy-Item -LiteralPath (Join-Path $python $name) -Destination $runtimeDir.FullName
+}
+Get-ChildItem -LiteralPath $python -File | Where-Object Name -Match '^(python\d{2,3}|vcruntime\d+(_\d+)?)\.dll$' |
+    Copy-Item -Destination $runtimeDir.FullName
+Copy-Tree (Join-Path $python 'DLLs') (Join-Path $runtimeDir.FullName 'DLLs')
+Copy-Tree (Join-Path $python 'tcl') (Join-Path $runtimeDir.FullName 'tcl') @('nmake', 'demos') @('tclConfig.sh', 'tclooConfig.sh')
+Copy-Tree (Join-Path $python 'Lib') (Join-Path $runtimeDir.FullName 'Lib') @(
     (Join-Path $python 'Lib\site-packages')
     (Join-Path $python 'Lib\ensurepip')
     (Join-Path $python 'Lib\idlelib')
     (Join-Path $python 'Lib\venv')
-)
+    (Join-Path $python 'Lib\turtledemo')
+    (Join-Path $python 'Lib\test')
+    (Join-Path $python 'Lib\pydoc_data')
+) @('this.py', 'antigravity.py', 'turtle.py')
 Copy-Tree $packages (Join-Path $payload.FullName 'python\Lib\site-packages') @(
     (Get-ChildItem -LiteralPath $packages -Directory | Where-Object Name -Match '^pip($|-.*\.dist-info$)').FullName
     (Get-ChildItem -LiteralPath (Join-Path $packages 'numpy') -Directory -Recurse -Filter 'tests').FullName
     (Join-Path $packages 'onnxruntime\transformers')
     (Join-Path $packages 'onnxruntime\datasets')
+    (Join-Path $packages 'numpy\f2py')
+    (Join-Path $packages 'numpy\_core\include')
+    (Join-Path $packages 'onnxruntime\tools')
 )
 
 $definitions = @("/DPayloadDir=$($payload.FullName)", "/DInstallerVersion=$Version")
@@ -50,7 +62,9 @@ $toolTarget = New-Item -ItemType Directory -Path (Join-Path $payload.FullName 'a
 foreach ($name in @('ffmpeg.exe', 'ffprobe.exe', 'ffplay.exe', 'node.exe')) {
     Copy-Item -LiteralPath (Join-Path $tools $name) -Destination $toolTarget.FullName
 }
-Get-ChildItem -LiteralPath $tools -File -Filter '*.dll' | Copy-Item -Destination $toolTarget.FullName
+$ffmpegLibraries = '^(avcodec|avdevice|avfilter|avformat|avutil|swresample|swscale|postproc)-\d+\.dll$'
+Get-ChildItem -LiteralPath $tools -File | Where-Object Name -Match $ffmpegLibraries |
+    Copy-Item -Destination $toolTarget.FullName
 $ffmpegLicense = Join-Path $tools 'FFmpeg-LICENSE.txt'
 if (Test-Path -LiteralPath $ffmpegLicense) {
     Copy-Item -LiteralPath $ffmpegLicense -Destination $toolTarget.FullName
