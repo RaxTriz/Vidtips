@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 
 APP_DIR = Path(__file__).resolve().parent
@@ -22,6 +22,7 @@ MODELS = ("tiny", "base", "small")
 LANGUAGES = {None, "tr", "en"}
 MAX_FRAME_BYTES = 1_000_000
 MODEL_MIB = {"tiny": 73, "base": 139, "small": 461}
+VIDEO_QUALITIES = (360, 480, 720, 1080, 1440, 2160, None)
 
 
 class AnalysisError(Exception):
@@ -41,6 +42,35 @@ class Job:
     frame_format: str = "jpg"
     quality: int = 80
     vocabulary: str = ""
+    video_quality: int | None = 720
+
+
+def archive_prefix(source, now):
+    if isinstance(source, Path):
+        name = source.stem
+    else:
+        url = urlsplit(source)
+        name = f"{url.hostname.removeprefix('www.')}-{parse_qs(url.query).get('v', [url.path.strip('/').rsplit('/', 1)[-1]])[0]}"
+    safe = re.sub(r"[^\w.-]+", "_", name, flags=re.UNICODE).strip("._")[:55]
+    return f"{now:%Y-%m-%d_%H-%M-%S}_{safe or 'video'}_"
+
+
+def saved_results_dir():
+    try:
+        settings = json.loads((APP_DIR / "ayarlar.json").read_text(encoding="utf-8"))
+        folder = Path(settings["results_dir"])
+        if folder.is_absolute() and folder.is_dir():
+            return folder
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    return APP_DIR / "sonuclar"
+
+
+def remember_results_dir(folder):
+    with TemporaryDirectory(prefix=".ayarlar-", dir=APP_DIR) as temp:
+        pending = Path(temp) / "ayarlar.json"
+        pending.write_text(json.dumps({"results_dir": str(folder)}, ensure_ascii=False), encoding="utf-8")
+        pending.replace(APP_DIR / "ayarlar.json")
 
 
 def read_source(value):
@@ -105,7 +135,7 @@ def run_lines(command, failure, on_line):
             raise AnalysisError(f"{failure}\n\n{detail}".rstrip())
 
 
-def download(url, folder, ffmpeg, report):
+def download(url, folder, ffmpeg, report, quality=720):
     downloaded = None
     python = Path(sys.executable)
     if python.name.lower() == "pythonw.exe":
@@ -117,10 +147,12 @@ def download(url, folder, ffmpeg, report):
         "!is_live & !is_upcoming", "--no-overwrites", "--no-colors", "--newline",
         "--encoding", "utf-8", "--socket-timeout", "20", "--retries", "1",
         "--fragment-retries", "1", "--ffmpeg-location", ffmpeg,
-        "-S", "res:720", "--output", str(folder / "video.%(ext)s"),
+        "--output", os.path.join(str(folder).replace("%", "%%"), "video.%(ext)s"),
         "--print", "after_move:FILE:%(filepath)j", "--progress",
         "--progress-template", "download:DOWNLOAD:%(progress._percent_str)s",
     ]
+    if quality is not None:
+        command.extend(["--format-sort-force", "-S", f"res:{quality}"])
     deno = find_tool("deno")
     if deno:
         command.extend(["--js-runtimes", f"deno:{deno}"])
@@ -214,7 +246,8 @@ def extract_frames(ffmpeg, video, folder, duration, interval, report, *,
         ffmpeg_job(
             ffmpeg, video, duration,
             ["-map", "0:V:0", "-an", "-sn", "-vf", f"select=isnan(prev_selected_t)+{selection},{scale(edge)}",
-             "-fps_mode", "vfr", "-frames:v", str(limit), *encode, str(scratch / f"kare_%04d.{format}")],
+             "-fps_mode", "vfr", "-frames:v", str(limit), *encode,
+             os.path.join(str(scratch).replace("%", "%%"), f"kare_%04d.{format}")],
             label, "Görüntü kareleri çıkarılamadı.", report,
         )
         for frame in sorted(scratch.glob(f"kare_*.{format}")):
@@ -226,7 +259,7 @@ def extract_frames(ffmpeg, video, folder, duration, interval, report, *,
                 ffmpeg_job(
                     ffmpeg, frame, None,
                     ["-vf", scale(max_edge),
-                     "-frames:v", "1", *encode, str(resized)],
+                     "-frames:v", "1", "-update", "1", *encode, str(resized)],
                     "Kare 1 MB altına indiriliyor…", "Kare küçültülemedi.", lambda *_: None,
                 )
                 source = resized
@@ -308,6 +341,8 @@ def analyze(job, transcriber, progress, output_ready, video_ready=lambda _: None
         raise AnalysisError("Kare aralığını, Whisper modelini ve dili kontrol edin.")
     if job.frame_mode not in {"interval", "scene"} or job.frame_format not in {"jpg", "png"} or not 1 <= job.quality <= 100:
         raise AnalysisError("Kare biçimini, örnekleme modunu ve kaliteyi kontrol edin.")
+    if job.video_quality not in VIDEO_QUALITIES:
+        raise AnalysisError("İndirme kalitesini kontrol edin.")
     remote = isinstance(job.source, str)
     if not (remote or job.frames or job.transcript):
         raise AnalysisError("En az bir analiz seçeneğini işaretleyin.")
@@ -348,21 +383,38 @@ def analyze(job, transcriber, progress, output_ready, video_ready=lambda _: None
     video = None if remote else job.source
     if video:
         duration, audio = probe(ffprobe, video)
-    job.output_root.mkdir(parents=True, exist_ok=True)
-    prefix = datetime.now().strftime("%Y-%m-%d_%H-%M-%S_")
-    folder = Path(mkdtemp(prefix=prefix, dir=job.output_root)).resolve()
+    now = datetime.now()
+    month = job.output_root / now.strftime("%Y-%m")
+    month.mkdir(parents=True, exist_ok=True)
+    folder = Path(mkdtemp(prefix=archive_prefix(job.source, now), dir=month)).resolve()
     output_ready(folder)
+    videos = folder / "video"
+    videos.mkdir()
+    metadata = {"source": job.source if remote else job.source.name,
+                "created_at": now.astimezone().isoformat(timespec="seconds")}
+    if remote:
+        metadata["preferred_resolution"] = job.video_quality
+    (folder / "kaynak.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
     notes = []
     if remote:
-        video = download(job.source, folder, ffmpeg, for_stage("download"))
+        video = download(job.source, videos, ffmpeg, for_stage("download"), job.video_quality)
         notes.append(f"Video kaydedildi ({video.name})")
         if job.frames or job.transcript:
             duration, audio = probe(ffprobe, video)
+    else:
+        progress(None, "Video arşive kopyalanıyor…")
+        video = videos / f"video{job.source.suffix.lower()}"
+        with TemporaryDirectory(prefix=".video-", dir=videos) as temp:
+            pending = Path(temp) / video.name
+            shutil.copy2(job.source, pending)
+            pending.replace(video)
     video_ready(video)
     if job.frames:
         notes.append(extract_frames(ffmpeg, video, folder, duration, job.interval, for_stage("frames"),
                                     mode=job.frame_mode, format=job.frame_format, quality=job.quality))
     if job.transcript and audio:
+        transcript = folder / "transkript"
+        transcript.mkdir()
         with TemporaryDirectory(prefix="ses_", dir=folder) as temp:
             track = Path(temp) / "ses.flac"
             ffmpeg_job(
@@ -372,7 +424,7 @@ def analyze(job, transcriber, progress, output_ready, video_ready=lambda _: None
                 "Ses hazırlanıyor…", "Video sesi çıkarılamadı.", for_stage("audio"),
             )
             try:
-                notes.append(transcriber.write(track, folder, job.model, job.language, for_stage("whisper"),
+                notes.append(transcriber.write(track, transcript, job.model, job.language, for_stage("whisper"),
                                                job.vocabulary))
             except Exception as exc:
                 raise AnalysisError(

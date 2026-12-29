@@ -8,17 +8,23 @@ from pathlib import Path
 from threading import Thread
 from tkinter import filedialog, messagebox, ttk
 
-from engine import APP_DIR, MODELS, VIDEO_TYPES, AnalysisError, Job, Transcriber, analyze, read_source
+from engine import (APP_DIR, MODELS, VIDEO_QUALITIES, VIDEO_TYPES, AnalysisError, Job, Transcriber,
+                    analyze, read_source, remember_results_dir, saved_results_dir)
 from tools_ui import ModelManager, TranscriptEditor
 
 
 LANGUAGES = {"Otomatik": None, "Türkçe": "tr", "İngilizce": "en"}
+DOWNLOAD_QUALITIES = {f"{resolution}p": resolution for resolution in VIDEO_QUALITIES if resolution}
+DOWNLOAD_QUALITIES["En yüksek"] = None
 
 
 class App:
     def __init__(self, root):
         self.root = root
         root.title("Vidtips")
+        icon = APP_DIR / "Vidtips.ico"
+        if icon.is_file():
+            root.iconbitmap(default=str(icon))
         root.minsize(760, 580)
         root.protocol("WM_DELETE_WINDOW", self.close)
         ttk.Style(root).configure(".", font=("Segoe UI", 10))
@@ -32,7 +38,8 @@ class App:
         self.model_manager = None
 
         self.source = tk.StringVar()
-        self.target = tk.StringVar(value=str(APP_DIR / "sonuclar"))
+        self.target = tk.StringVar(value=str(saved_results_dir()))
+        self.download_quality = tk.StringVar(value="720p")
         self.frames = tk.BooleanVar(value=True)
         self.transcript = tk.BooleanVar(value=True)
         self.interval = tk.StringVar(value="10")
@@ -59,6 +66,12 @@ class App:
         ttk.Label(row, text="Sonuç klasörü").grid(row=2, sticky="w", pady=(12, 0))
         ttk.Entry(row, textvariable=self.target).grid(row=3, column=0, sticky="ew", pady=(4, 0))
         ttk.Button(row, text="Klasör seç…", command=self.choose_target).grid(row=3, column=1, padx=(8, 0))
+        quality_row = ttk.Frame(row)
+        quality_row.grid(row=4, columnspan=2, sticky="w", pady=(8, 0))
+        ttk.Label(quality_row, text="Video indirme kalitesi").pack(side="left")
+        ttk.Combobox(quality_row, textvariable=self.download_quality, values=tuple(DOWNLOAD_QUALITIES),
+                     state="readonly", width=10).pack(side="left", padx=8)
+        ttk.Label(quality_row, text="Bağlantılar için").pack(side="left")
 
         options = ttk.LabelFrame(panel, text="Analiz seçenekleri", padding=10)
         options.grid(row=1, sticky="ew", pady=14)
@@ -142,9 +155,15 @@ class App:
             self.enqueue_sources(selected)
 
     def choose_target(self):
-        selected = filedialog.askdirectory(parent=self.root, title="Sonuç klasörünü seç")
+        current = Path(self.target.get()).expanduser()
+        selected = filedialog.askdirectory(parent=self.root, title="Sonuç klasörünü seç",
+                                           initialdir=str(current) if current.is_dir() else str(APP_DIR))
         if selected:
             self.target.set(selected)
+            try:
+                remember_results_dir(Path(selected))
+            except OSError as exc:
+                self.status.set(f"Sonuç klasörü bu oturumda kullanılacak. Tercih kaydedilemedi: {exc}")
 
     def update_options(self):
         frames = self.frames.get()
@@ -170,11 +189,12 @@ class App:
                 raise ValueError
             if not self.target.get().strip():
                 raise AnalysisError("Bir sonuç klasörü seçin.")
+            output_root = Path(self.target.get().strip()).expanduser().resolve()
             jobs = [
-                Job(read_source(source), Path(self.target.get().strip()).expanduser().resolve(), self.frames.get(),
+                Job(read_source(source), output_root, self.frames.get(),
                     self.transcript.get(), interval, self.model.get(), LANGUAGES[self.language.get()],
                     frame_mode, self.frame_format.get().lower(), self.quality.get(),
-                    self.vocabulary.get().strip())
+                    self.vocabulary.get().strip(), DOWNLOAD_QUALITIES[self.download_quality.get()])
                 for source in sources
             ]
             if any(isinstance(job.source, Path) and not (job.frames or job.transcript) for job in jobs):
@@ -188,6 +208,11 @@ class App:
         for job in jobs:
             self.add_job(job)
         self.start_next()
+        try:
+            remember_results_dir(output_root)
+        except OSError as exc:
+            messagebox.showwarning("Klasör tercihi", f"İş kuyruğa eklendi, klasör tercihi kaydedilemedi.\n{exc}",
+                                   parent=self.root)
 
     def add_job(self, job):
         label = job.source.name if isinstance(job.source, Path) else job.source
@@ -226,7 +251,8 @@ class App:
         self.output = record.get("output")
         self.open_button.configure(text="Hata ayrıntısı" if record.get("error") else "Sonucu aç",
                                    state="normal" if self.output or record.get("error") else "disabled")
-        editable = record.get("state") == "Tamamlandı" and self.output and (self.output / "transkript.srt").is_file()
+        editable = (record.get("state") == "Tamamlandı" and self.output
+                    and (self.output / "transkript" / "transkript.srt").is_file())
         self.edit_button.configure(state="normal" if editable else "disabled")
 
     def cancel_pending(self):
@@ -244,7 +270,7 @@ class App:
         record = self.jobs.get(self.selected(), {})
         if record.get("output") and record.get("video"):
             try:
-                TranscriptEditor(self.root, record["output"], record["video"])
+                TranscriptEditor(self.root, record["output"] / "transkript", record["video"])
             except (OSError, ValueError) as exc:
                 messagebox.showerror("Transkript açılamadı", str(exc), parent=self.root)
 

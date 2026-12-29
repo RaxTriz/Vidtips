@@ -1,5 +1,21 @@
 # Vidtips sürüm geçmişi
 
+## 1.2.0
+
+### Türkçe
+
+- Yeni kurulumlar varsayılan olarak `%LOCALAPPDATA%\Programs\Vidtips` konumunu kullanır ve buradaki `sonuclar` klasörünü oluşturur. Son seçilen sonuç klasörü sonraki açılışta hatırlanır.
+- Her video ay ve kaynak bazında ayrı arşivlenir. Video, kareler, transkript ve kaynak bilgisi ayrı konumlarda tutulur. Yerel videoların arşiv kopyası alınır.
+- Video bağlantıları için 360p–2160p ve en yüksek kalite tercihleri eklendi. Varsayılan 720p.
+- Vidtips ikonu uygulamaya, kısayollara ve Windows kurucusuna eklendi.
+
+### English
+
+- Fresh installs default to `%LOCALAPPDATA%\Programs\Vidtips` and create a `sonuclar` results folder there. Vidtips remembers the last selected results folder.
+- Each video gets its own archive organized by month and source, with separate locations for the video, frames, transcript, and source metadata. Local videos are copied into the archive.
+- Video downloads now offer resolution preferences from 360p to 2160p, plus the highest available quality. The default is 720p.
+- Added a Vidtips icon to the application, shortcuts, and Windows installer.
+
 ## 1.1.1
 
 ### Türkçe — Kurulum paketi denetimi

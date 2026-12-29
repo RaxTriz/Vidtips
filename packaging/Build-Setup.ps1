@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)][string]$ToolsDir,
     [string]$ModelCache,
     [string]$OutputDir = (Join-Path $PSScriptRoot '..\dist'),
-    [string]$Version = '1.1.1'
+    [string]$Version = '1.2.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -75,7 +75,9 @@ foreach ($name in @('app.py', 'engine.py', 'tools_ui.py')) {
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $launcher = Join-Path $payload.FullName 'Vidtips.exe'
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Windows.Forms.dll "/out:$launcher" (Join-Path $PSScriptRoot 'Launcher.cs')
+$icon = Join-Path $PSScriptRoot 'Vidtips.ico'
+Copy-Item -LiteralPath $icon -Destination $payload.FullName
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Windows.Forms.dll "/win32icon:$icon" "/out:$launcher" (Join-Path $PSScriptRoot 'Launcher.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Başlatıcı derlenemedi.' }
 
 $runtime = Join-Path $payload.FullName 'python\python.exe'

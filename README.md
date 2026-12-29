@@ -6,7 +6,7 @@ Vidtips, Windows'ta yerel videolardan ve desteklenen tekil Instagram Reels, YouT
 
 ## Windows 11 kurulumu
 
-[Releases](../../releases) bölümünde Windows kurucusu yayımlandığında `Setup.exe` dosyasını indirip açın. Kurucu uygulamayı hesabınıza kurar ve masaüstüne **Vidtips** kısayolunu ekler. Python, FFmpeg, FFprobe, FFplay ve Node.js paketle gelir. Kurulumda ağ bağlantısı gerekmez. Bir Whisper modelini ilk kez kullanırken yalnızca seçilen model indirilir. Model indirildikten sonra yerel dosyaları aynı modelle çevrimdışı işleyebilirsiniz.
+[Releases](../../releases) bölümünde Windows kurucusu yayımlandığında `Setup.exe` dosyasını indirip açın. İlk kurulumun varsayılan konumu `%LOCALAPPDATA%\Programs\Vidtips` dizinidir. Yükseltmeler son kurulum konumunu kullanır. Kurucu masaüstüne **Vidtips** kısayolunu ekler. Python, FFmpeg, FFprobe, FFplay ve Node.js paketle gelir. Kurulumda ağ bağlantısı gerekmez. Bir Whisper modelini ilk kez kullanırken yalnızca seçilen model indirilir. Model indirildikten sonra yerel dosyaları aynı modelle çevrimdışı işleyebilirsiniz.
 
 ## Kaynak koddan çalıştırma
 
@@ -21,16 +21,17 @@ Whisper modeli ilk kullanıldığında `modeller` klasörüne indirilir. Kurulum
 ## Kullanım
 
 1. Video bağlantısını yapıştırın ya da **Video seç…** ile yerel dosyayı seçin. YouTube Shorts, `youtu.be`, Instagram `/reel/` ve `/reels/`, TikTok video ve kısa paylaşım bağlantıları desteklenir.
-2. Kare ve transkript seçeneklerini işaretleyin. Bağlantı için ikisini de kapatırsanız yalnızca video indirilir. İndirme 720p civarını tercih eder. Varsayılan `base` modeli işlemciyi kullanır. Daha hızlı sonuç için `tiny`, daha yüksek doğruluk için `small` deneyebilirsiniz. Dili biliyorsanız **Türkçe** veya **İngilizce** seçin.
+2. Kare ve transkript seçeneklerini işaretleyin. Bağlantı için ikisini de kapatırsanız yalnızca video indirilir. İndirme kalitesi için 360p–2160p arasından veya **En yüksek** seçeneğinden seçim yapın. Varsayılan 720p'dir. Seçilen çözünürlük yoksa uygun en yakın düşük seçenek, hepsi daha yüksekse mevcut en düşük seçenek kullanılır. Varsayılan `base` modeli işlemciyi kullanır. Daha hızlı sonuç için `tiny`, daha yüksek doğruluk için `small` deneyebilirsiniz. Dili biliyorsanız **Türkçe** veya **İngilizce** seçin.
 3. **Kuyruğa ekle** düğmesine basın. Birden çok yerel dosyayı tek seferde seçerseniz hepsi aynı seçeneklerle sıraya eklenir. Bekleyen işleri iptal edebilir, hatalı veya iptal edilmiş işleri yeniden deneyebilirsiniz.
-4. **Sonucu aç** ile çıktı klasörüne gidin. Varsayılan konum `sonuclar` klasörüdür. Her işlem ayrı bir alt klasör oluşturur.
+4. **Sonucu aç** ile ilgili videonun arşivine gidin. Varsayılan sonuç konumu uygulamanın kurulu olduğu yerdeki `sonuclar` klasörüdür. **Klasör seç** ile başka bir klasör seçerseniz Vidtips bunu sonraki açılışta hatırlar. Sonuçlar önce yıl ve aya, ardından kaynak adı veya bağlantı kimliği ve işlem zamanına göre ayrılır.
 
 | Çıktı | İçerik |
 | --- | --- |
-| `video.*` | Bağlantıdan indirilen video |
-| `transkript.txt` | Başlangıç zaman damgalı konuşma metni |
-| `transkript.srt` | Başlangıç ve bitiş zamanlarıyla altyazı |
+| `video/video.*` | Bağlantıdan indirilen video veya yerel kaynak dosyanın arşiv kopyası |
+| `transkript/transkript.txt` | Başlangıç zaman damgalı konuşma metni |
+| `transkript/transkript.srt` | Başlangıç ve bitiş zamanlarıyla altyazı |
 | `kareler/kare_0001.jpg` veya `.png` | Sıralı kareler, dosya başına en fazla 1.000.000 bayt |
+| `kaynak.json` | Kaynak adı veya bağlantısı, işlem zamanı ve bağlantılar için çözünürlük tercihi |
 
 Kareler varsayılan olarak 10 saniyelik aralıklarla alınır. **Sahne değişimi** modu ilk kareyi ve tespit edilen geçişleri alır. En fazla 60 kare kaydedilir. Kalite çubuğu JPG sıkıştırmasını veya PNG çözünürlüğünü ayarlar. Dosya 1 MB sınırına sığmazsa uygulama çözünürlüğü düşürür.
 

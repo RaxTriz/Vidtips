@@ -2,7 +2,7 @@
   #error Specify /DPayloadDir=<path to the staged application>
 #endif
 #ifndef InstallerVersion
-  #define InstallerVersion "1.1.1"
+  #define InstallerVersion "1.2.0"
 #endif
 
 [Setup]
@@ -19,6 +19,7 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\Vidtips.exe
+SetupIconFile=Vidtips.ico
 
 [Languages]
 Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
@@ -26,6 +27,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
 Source: "{#PayloadDir}\Vidtips.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PayloadDir}\Vidtips.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\app.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\engine.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\tools_ui.py"; DestDir: "{app}"; Flags: ignoreversion
@@ -38,6 +40,9 @@ Source: "{#PayloadDir}\modeller\*"; DestDir: "{app}\modeller"; Flags: ignorevers
 [Icons]
 Name: "{userdesktop}\Vidtips"; Filename: "{app}\Vidtips.exe"; WorkingDir: "{app}"
 Name: "{userprograms}\Vidtips"; Filename: "{app}\Vidtips.exe"; WorkingDir: "{app}"
+
+[Dirs]
+Name: "{app}\sonuclar"; Flags: uninsneveruninstall
 
 [InstallDelete]
 Type: files; Name: "{userdesktop}\Yerel Video Analizi.lnk"; Check: IsLegacyInstallation
