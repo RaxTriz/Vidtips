@@ -1,6 +1,8 @@
 # Vidtips
 
-Windows'ta tek bir Instagram Reels, YouTube veya TikTok videosunu indirir. Bağlantıdan indirilen videoları ve yerel dosyaları JPG karelere ve zaman damgalı TXT / SRT transkripte dönüştürür.
+Vidtips, Windows'ta yerel videolardan ve desteklenen tekil Instagram Reels, YouTube veya TikTok bağlantılarından JPG/PNG kare ve zaman damgalı TXT/SRT transkript üretir.
+
+[Sürüm geçmişi ve yama notları](CHANGELOG.md)
 
 ## Windows 11 kurulumu
 
