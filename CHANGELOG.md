@@ -5,6 +5,7 @@
 - Kurucunun Python bölümü uygulamayı çalıştıran yürütücüler, DLL'ler, standart kütüphane ve Tk bileşenleriyle sınırlandı. Derleyici dosyaları, başlıklar, örnekler, paket araçları ve kullanılmayan geliştirme modülleri çıkarıldı.
 - FFmpeg araç klasöründen yalnızca video işleme ve oynatma çalışma zamanları ile lisans dosyası alınıyor. Geliştirme arşivleri ve ilgisiz DLL'ler pakete girmiyor.
 - Kurucu bağımlılık indirmiyor. İlk transkriptte yalnızca seçilen Whisper modeli indirilir. Aynı modelle sonraki yerel transkriptler çevrimdışı çalışır.
+- Kurucu **154,8 MiB’den 153,7 MiB’ye** indi. Kare boyutu sınırı, transkript düzenleme, oynatma, iş kuyruğu ve model yönetimi sadeleştirilmiş pakette tekrar test edildi.
 
 ## 1.1.0 — Vidtips
 
