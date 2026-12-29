@@ -20,6 +20,8 @@ VIDEO_TYPES = {".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi", ".ts", ".mpeg",
                ".mpg", ".flv", ".ogv", ".wmv", ".3gp", ".mts", ".m2ts"}
 MODELS = ("tiny", "base", "small")
 LANGUAGES = {None, "tr", "en"}
+MAX_FRAME_BYTES = 1_000_000
+MODEL_MIB = {"tiny": 73, "base": 139, "small": 461}
 
 
 class AnalysisError(Exception):
@@ -35,6 +37,10 @@ class Job:
     interval: int = 10
     model: str = "base"
     language: str | None = None
+    frame_mode: str = "interval"
+    frame_format: str = "jpg"
+    quality: int = 80
+    vocabulary: str = ""
 
 
 def read_source(value):
@@ -188,24 +194,52 @@ def ffmpeg_job(ffmpeg, video, duration, args, label, failure, report):
     run_lines(command, failure, on_line)
 
 
-def extract_frames(ffmpeg, video, folder, duration, interval, report):
+def extract_frames(ffmpeg, video, folder, duration, interval, report, *,
+                   mode="interval", format="jpg", quality=80):
     frames = folder / "kareler"
     frames.mkdir()
     limit = 60
     step = max(interval, math.ceil(duration / limit)) if duration else interval
-    label = f"Kareler çıkarılıyor ({step} sn aralık)…"
-    filters = (f"select=isnan(prev_selected_t)+gte(t-prev_selected_t\\,{step}),"
-               "scale=w='min(960,iw)':h='min(960,ih)':force_original_aspect_ratio=decrease")
-    ffmpeg_job(
-        ffmpeg, video, duration,
-        ["-map", "0:V:0", "-an", "-sn", "-vf", filters, "-fps_mode", "vfr",
-         "-frames:v", str(limit), "-q:v", "4", str(frames / "kare_%04d.jpg")],
-        label, "Görüntü kareleri çıkarılamadı.", report,
-    )
-    count = len(list(frames.glob("kare_*.jpg")))
+    label = "Sahne değişimleri taranıyor…" if mode == "scene" else f"Kareler çıkarılıyor ({step} sn aralık)…"
+    selection = "gt(scene\\,0.32)" if mode == "scene" else f"gte(t-prev_selected_t\\,{step})"
+    edge = 320 + round(640 * quality / 100) if format == "png" else 960
+    def scale(edge):
+        factor = f"min(1,{edge}/max(iw,ih))"
+        return f"scale=w='max(1,trunc(iw*{factor}))':h='max(1,trunc(ih*{factor}))'"
+    encode = ["-compression_level", "9", "-pred", "mixed"] if format == "png" else [
+        "-q:v", str(31 - round(28 * quality / 100)),
+    ]
+    with TemporaryDirectory(prefix="kare_gecici_", dir=folder) as temp:
+        scratch = Path(temp)
+        ffmpeg_job(
+            ffmpeg, video, duration,
+            ["-map", "0:V:0", "-an", "-sn", "-vf", f"select=isnan(prev_selected_t)+{selection},{scale(edge)}",
+             "-fps_mode", "vfr", "-frames:v", str(limit), *encode, str(scratch / f"kare_%04d.{format}")],
+            label, "Görüntü kareleri çıkarılamadı.", report,
+        )
+        for frame in sorted(scratch.glob(f"kare_*.{format}")):
+            source = frame
+            max_edge = edge
+            while source.stat().st_size > MAX_FRAME_BYTES:
+                max_edge = max(1, max_edge * 3 // 4)
+                resized = scratch / f"smaller-{max_edge}.{format}"
+                ffmpeg_job(
+                    ffmpeg, frame, None,
+                    ["-vf", scale(max_edge),
+                     "-frames:v", "1", *encode, str(resized)],
+                    "Kare 1 MB altına indiriliyor…", "Kare küçültülemedi.", lambda *_: None,
+                )
+                source = resized
+                if max_edge == 1 and source.stat().st_size > MAX_FRAME_BYTES:
+                    raise AnalysisError("Kare 1 MB sınırına indirilemedi.")
+            source.replace(frames / frame.name)
+            for resized in scratch.glob(f"smaller-*.{format}"):
+                resized.unlink()
+    count = len(list(frames.glob(f"kare_*.{format}")))
     if count == 0:
         raise AnalysisError("Videodan görüntü karesi çıkarılamadı.")
-    return f"{count} JPG kare, {step} sn örnekleme aralığı"
+    method = "sahne değişimi" if mode == "scene" else f"{step} sn örnekleme aralığı"
+    return f"{count} {format.upper()} kare, {method}"
 
 
 def timestamp(seconds):
@@ -220,32 +254,21 @@ class Transcriber:
         self.model = None
         self.model_name = None
 
-    def write(self, audio, folder, model_name, language, report):
+    def write(self, audio, folder, model_name, language, report, vocabulary=""):
         from faster_whisper import WhisperModel
-        from faster_whisper.utils import download_model
-        from huggingface_hub.errors import LocalEntryNotFoundError
-
         if self.model_name != model_name:
             report(None, f"Whisper {model_name} hazırlanıyor. İlk kullanımda model indirilebilir…")
             self.model = None
             self.model_name = None
-            cache = str(APP_DIR / "modeller")
-            try:
-                model_path = download_model(model_name, cache_dir=cache, local_files_only=True)
-            except LocalEntryNotFoundError:
-                model_path = None
-            if not model_path or not all(
-                (Path(model_path) / name).is_file() for name in ("model.bin", "config.json", "tokenizer.json")
-            ):
-                model_path = download_model(model_name, cache_dir=cache)
-            self.model = WhisperModel(model_path, device="cpu", compute_type="int8",
+            model_path = model_location(model_name, download=True)
+            self.model = WhisperModel(str(model_path), device="cpu", compute_type="int8",
                                       cpu_threads=min(4, os.cpu_count() or 1))
             self.model_name = model_name
 
         label = "Konuşma yerelde yazıya dökülüyor…"
         report(None, label)
         segments, info = self.model.transcribe(
-            str(audio), language=language, beam_size=1, vad_filter=True,
+            str(audio), language=language, beam_size=1, vad_filter=True, initial_prompt=vocabulary or None,
         )
         count = 0
         with (folder / "transkript.txt").open("x", encoding="utf-8") as txt, \
@@ -265,9 +288,26 @@ class Transcriber:
         return f"TXT ve SRT transkript, algılanan dil: {info.language}"
 
 
-def analyze(job, transcriber, progress, output_ready):
+def model_location(name, *, download=False):
+    from faster_whisper.utils import download_model
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    cache = str(APP_DIR / "modeller")
+    try:
+        path = Path(download_model(name, cache_dir=cache, local_files_only=True))
+    except LocalEntryNotFoundError:
+        path = None
+    if path and all((path / file).is_file() for file in ("model.bin", "config.json", "tokenizer.json")):
+        return path
+    if download:
+        return Path(download_model(name, cache_dir=cache))
+
+
+def analyze(job, transcriber, progress, output_ready, video_ready=lambda _: None):
     if not 1 <= job.interval <= 3600 or job.model not in MODELS or job.language not in LANGUAGES:
         raise AnalysisError("Kare aralığını, Whisper modelini ve dili kontrol edin.")
+    if job.frame_mode not in {"interval", "scene"} or job.frame_format not in {"jpg", "png"} or not 1 <= job.quality <= 100:
+        raise AnalysisError("Kare biçimini, örnekleme modunu ve kaliteyi kontrol edin.")
     remote = isinstance(job.source, str)
     if not (remote or job.frames or job.transcript):
         raise AnalysisError("En az bir analiz seçeneğini işaretleyin.")
@@ -318,8 +358,10 @@ def analyze(job, transcriber, progress, output_ready):
         notes.append(f"Video kaydedildi ({video.name})")
         if job.frames or job.transcript:
             duration, audio = probe(ffprobe, video)
+    video_ready(video)
     if job.frames:
-        notes.append(extract_frames(ffmpeg, video, folder, duration, job.interval, for_stage("frames")))
+        notes.append(extract_frames(ffmpeg, video, folder, duration, job.interval, for_stage("frames"),
+                                    mode=job.frame_mode, format=job.frame_format, quality=job.quality))
     if job.transcript and audio:
         with TemporaryDirectory(prefix="ses_", dir=folder) as temp:
             track = Path(temp) / "ses.flac"
@@ -330,7 +372,8 @@ def analyze(job, transcriber, progress, output_ready):
                 "Ses hazırlanıyor…", "Video sesi çıkarılamadı.", for_stage("audio"),
             )
             try:
-                notes.append(transcriber.write(track, folder, job.model, job.language, for_stage("whisper")))
+                notes.append(transcriber.write(track, folder, job.model, job.language, for_stage("whisper"),
+                                               job.vocabulary))
             except Exception as exc:
                 raise AnalysisError(
                     "Whisper transkripti oluşturulamadı. İlk model indirmesi için internet "

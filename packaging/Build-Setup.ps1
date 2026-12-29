@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)][string]$ToolsDir,
     [string]$ModelCache,
     [string]$OutputDir = (Join-Path $PSScriptRoot '..\dist'),
-    [string]$Version = '1.0.1'
+    [string]$Version = '1.1.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,6 +35,9 @@ Copy-Tree $python (Join-Path $payload.FullName 'python') @(
 )
 Copy-Tree $packages (Join-Path $payload.FullName 'python\Lib\site-packages') @(
     (Get-ChildItem -LiteralPath $packages -Directory | Where-Object Name -Match '^pip($|-.*\.dist-info$)').FullName
+    (Get-ChildItem -LiteralPath (Join-Path $packages 'numpy') -Directory -Recurse -Filter 'tests').FullName
+    (Join-Path $packages 'onnxruntime\transformers')
+    (Join-Path $packages 'onnxruntime\datasets')
 )
 
 $definitions = @("/DPayloadDir=$($payload.FullName)", "/DInstallerVersion=$Version")
@@ -44,7 +47,7 @@ if ($ModelCache) {
     $definitions += '/DBundleBaseModel'
 }
 $toolTarget = New-Item -ItemType Directory -Path (Join-Path $payload.FullName 'araclar')
-foreach ($name in @('ffmpeg.exe', 'ffprobe.exe', 'node.exe')) {
+foreach ($name in @('ffmpeg.exe', 'ffprobe.exe', 'ffplay.exe', 'node.exe')) {
     Copy-Item -LiteralPath (Join-Path $tools $name) -Destination $toolTarget.FullName
 }
 Get-ChildItem -LiteralPath $tools -File -Filter '*.dll' | Copy-Item -Destination $toolTarget.FullName
@@ -52,19 +55,19 @@ $ffmpegLicense = Join-Path $tools 'FFmpeg-LICENSE.txt'
 if (Test-Path -LiteralPath $ffmpegLicense) {
     Copy-Item -LiteralPath $ffmpegLicense -Destination $toolTarget.FullName
 }
-foreach ($name in @('app.py', 'engine.py')) {
+foreach ($name in @('app.py', 'engine.py', 'tools_ui.py')) {
     Copy-Item -LiteralPath (Join-Path $source $name) -Destination $payload.FullName
 }
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-$launcher = Join-Path $payload.FullName 'Yerel Video Analizi.exe'
+$launcher = Join-Path $payload.FullName 'Vidtips.exe'
 & $csc /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Windows.Forms.dll "/out:$launcher" (Join-Path $PSScriptRoot 'Launcher.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Başlatıcı derlenemedi.' }
 
 $runtime = Join-Path $payload.FullName 'python\python.exe'
-& $runtime -E -B -c 'import tkinter, faster_whisper, yt_dlp'
+& $runtime -E -B -c 'import tkinter, faster_whisper, yt_dlp, numpy, onnxruntime; assert onnxruntime.get_available_providers()'
 if ($LASTEXITCODE -ne 0) { throw 'Paketlenen Python bağımlılıkları yüklenemedi.' }
-foreach ($name in @('ffmpeg.exe', 'ffprobe.exe')) {
+foreach ($name in @('ffmpeg.exe', 'ffprobe.exe', 'ffplay.exe')) {
     & (Join-Path $toolTarget.FullName $name) -version | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Paketlenen araç çalıştırılamadı: $name" }
 }

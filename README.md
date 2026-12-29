@@ -1,16 +1,16 @@
-# Yerel Video Analizi
+# Vidtips
 
 Windows'ta tek bir Instagram Reels, YouTube veya TikTok videosunu indirir. Bağlantıdan indirilen videoları ve yerel dosyaları JPG karelere ve zaman damgalı TXT / SRT transkripte dönüştürür.
 
 ## Windows 11 kurulumu
 
-[Releases](../../releases) bölümünden `Setup.exe` dosyasını indirip açın. Kurucu uygulamayı hesabınıza kurar ve masaüstüne **Yerel Video Analizi** kısayolunu ekler. Python, FFmpeg, FFprobe ve Node.js paketle gelir. Bir Whisper modelini ilk kez kullanırken internet gerekir. Model indirildikten sonra yerel dosyaları aynı modelle çevrimdışı işleyebilirsiniz.
+[Releases](../../releases) bölümünden `Setup.exe` dosyasını indirip açın. Kurucu uygulamayı hesabınıza kurar ve masaüstüne **Vidtips** kısayolunu ekler. Python, FFmpeg, FFprobe, FFplay ve Node.js paketle gelir. Bir Whisper modelini ilk kez kullanırken internet gerekir. Model indirildikten sonra yerel dosyaları aynı modelle çevrimdışı işleyebilirsiniz.
 
 ## Kaynak koddan çalıştırma
 
 1. ZIP kullanıyorsanız dosyaları yazma izniniz olan bir klasöre çıkarın.
 2. [Python 3.13 Windows 64 bit](https://www.python.org/downloads/windows/) kurun. Kurulumda **Add python.exe to PATH** seçeneğini işaretleyin ve **tcl/tk and IDLE** bileşenini seçili bırakın. Uygulama Python 3.11–3.13 ile kurulabilir. Python 3.13 ile doğrulanmıştır.
-3. [FFmpeg Windows derlemesini](https://ffmpeg.org/download.html#build-windows) açın. Arşivin `bin` klasöründen `ffmpeg.exe` ve `ffprobe.exe` dosyalarını `Baslat.bat` yanına açacağınız `araclar` klasörüne koyun. İkisi de PATH üzerinde bulunuyorsa bu kopyalama adımı gereksizdir.
+3. [FFmpeg Windows derlemesini](https://ffmpeg.org/download.html#build-windows) açın. Arşivin `bin` klasöründen `ffmpeg.exe` ve `ffprobe.exe` dosyalarını `Baslat.bat` yanındaki `araclar` klasörüne koyun. Transkript satırından video oynatmak için `ffplay.exe` de gerekir. Ortak DLL kullanan derlemelerde DLL'leri de kopyalayın. Araçlar PATH üzerinden de bulunabilir.
 4. YouTube için [Deno 2.3+ veya Node.js 22+](https://github.com/yt-dlp/yt-dlp/wiki/EJS#step-1-install-a-supported-javascript-runtime) kullanın. Uygulama PATH üzerindeki çalıştırıcıyı bulur. Taşınabilir `deno.exe` veya `node.exe` dosyasını `araclar` klasörüne de koyabilirsiniz.
 5. **Kur.bat** dosyasına çift tıklayın. Python paketleri internetten bu klasörün `.venv` ortamına kurulur. Ardından **Baslat.bat** dosyasına çift tıklayın.
 
@@ -20,7 +20,7 @@ Whisper modeli ilk kullanıldığında `modeller` klasörüne indirilir. Kurulum
 
 1. Video bağlantısını yapıştırın ya da **Video seç…** ile yerel dosyayı seçin. YouTube Shorts, `youtu.be`, Instagram `/reel/` ve `/reels/`, TikTok video ve kısa paylaşım bağlantıları desteklenir.
 2. Kare ve transkript seçeneklerini işaretleyin. Bağlantı için ikisini de kapatırsanız yalnızca video indirilir. İndirme 720p civarını tercih eder. Varsayılan `base` modeli işlemciyi kullanır. Daha hızlı sonuç için `tiny`, daha yüksek doğruluk için `small` deneyebilirsiniz. Dili biliyorsanız **Türkçe** veya **İngilizce** seçin.
-3. **Başlat** düğmesine basın. İlerleme, mevcut işlemden alınan bilgilere göre yaklaşık hesaplanır. Ölçülemeyen aşamalarda hareketli çubuk gösterilir.
+3. **Kuyruğa ekle** düğmesine basın. Birden çok yerel dosyayı tek seferde seçerseniz hepsi aynı seçeneklerle sıraya eklenir. Bekleyen işleri iptal edebilir, hatalı veya iptal edilmiş işleri yeniden deneyebilirsiniz.
 4. **Sonucu aç** ile çıktı klasörüne gidin. Varsayılan konum `sonuclar` klasörüdür. Her işlem ayrı bir alt klasör oluşturur.
 
 | Çıktı | İçerik |
@@ -28,9 +28,11 @@ Whisper modeli ilk kullanıldığında `modeller` klasörüne indirilir. Kurulum
 | `video.*` | Bağlantıdan indirilen video |
 | `transkript.txt` | Başlangıç zaman damgalı konuşma metni |
 | `transkript.srt` | Başlangıç ve bitiş zamanlarıyla altyazı |
-| `kareler/kare_0001.jpg` | Sıralı JPG kareler, uzun kenar en fazla 960 piksel |
+| `kareler/kare_0001.jpg` veya `.png` | Sıralı kareler, dosya başına en fazla 1.000.000 bayt |
 
-Kareler varsayılan olarak 10 saniyelik aralıklarla alınır. Video uzunsa uygulama en fazla 60 kare üretmek için aralığı uzatabilir. Ses akışı olmayan videoda transkript adımı atlanır. Yerel kaynak dosyası olduğu yerde okunur.
+Kareler varsayılan olarak 10 saniyelik aralıklarla alınır. **Sahne değişimi** modu ilk kareyi ve tespit edilen geçişleri alır. En fazla 60 kare kaydedilir. Kalite çubuğu JPG sıkıştırmasını veya PNG çözünürlüğünü ayarlar. Dosya 1 MB sınırına sığmazsa uygulama çözünürlüğü düşürür.
+
+Tamamlanan bir işi seçip **Transkripti düzenle** ile satırları arayabilir, düzenleyebilir ve ilgili saniyeden videoyu oynatabilirsiniz. Düzenlenmiş TXT ve SRT yeni bir alt klasöre yazılır. **Terimler / özel adlar** alanı Whisper'a bağlam verir. **Modeller** menüsünde modelin yaklaşık boyutu, çevrimdışı durumu, indirme ve kaldırma işlemleri bulunur.
 
 Codex'te kısa bir analiz istiyorsanız önce `transkript.txt` dosyasını ekleyin. Görsel değerlendirme için yalnızca ilgili birkaç JPG kareyi ekleyin.
 
@@ -57,7 +59,7 @@ Kaynaklar: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [faster-whisper](https://
 
 ## Windows kurucusunu derleme
 
-[Inno Setup](https://jrsoftware.org/inno-setup/downloads), Tkinter içeren 64 bit Python, `Kur.bat` ile hazırlanmış `.venv`, FFmpeg/FFprobe ve Node.js gerekir. Ortak DLL kullanan [FFmpeg derlemesinin](https://www.gyan.dev/ffmpeg/builds/) `bin` klasöründeki DLL dosyalarını FFmpeg ve FFprobe ile birlikte `araclar` klasörüne koyun. Lisans dosyasını `FFmpeg-LICENSE.txt` adıyla aynı klasöre ekleyebilirsiniz.
+[Inno Setup](https://jrsoftware.org/inno-setup/downloads), Tkinter içeren 64 bit Python, `Kur.bat` ile hazırlanmış `.venv`, FFmpeg, FFprobe, FFplay ve Node.js gerekir. Ortak DLL kullanan [FFmpeg derlemesinin](https://www.gyan.dev/ffmpeg/builds/) `bin` klasöründeki DLL dosyalarını üç FFmpeg aracıyla birlikte `araclar` klasörüne koyun. Lisans dosyasını `FFmpeg-LICENSE.txt` adıyla aynı klasöre ekleyin.
 
 Derleyici, Python kurulum dizini ve araçların konumunu kendi sisteminize göre verin.
 

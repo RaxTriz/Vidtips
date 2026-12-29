@@ -4,8 +4,8 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Yerel Video Analizi")]
-[assembly: AssemblyProduct("Yerel Video Analizi")]
+[assembly: AssemblyTitle("Vidtips")]
+[assembly: AssemblyProduct("Vidtips")]
 [assembly: AssemblyDescription("Video karelerini ve transkriptlerini yerelde çıkarır.")]
 
 internal static class Launcher
@@ -20,7 +20,7 @@ internal static class Launcher
         if (!File.Exists(python) || !File.Exists(script))
         {
             MessageBox.Show("Programın destek dosyaları eksik. EXE dosyasını uygulama klasörüyle birlikte kullanın.",
-                "Yerel Video Analizi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                "Vidtips", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
 
@@ -38,7 +38,7 @@ internal static class Launcher
         }
         catch (Exception error)
         {
-            MessageBox.Show("Program açılamadı. " + error.Message, "Yerel Video Analizi",
+            MessageBox.Show("Program açılamadı. " + error.Message, "Vidtips",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
