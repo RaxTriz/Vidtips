@@ -1,0 +1,49 @@
+﻿[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Compiler,
+    [Parameter(Mandatory)][string]$PythonRoot,
+    [Parameter(Mandatory)][string]$SitePackages,
+    [Parameter(Mandatory)][string]$ToolsDir,
+    [Parameter(Mandatory)][string]$ModelCache,
+    [string]$OutputDir = (Join-Path $PSScriptRoot '..\dist'),
+    [string]$Version = '1.0.0'
+)
+
+$ErrorActionPreference = 'Stop'
+$source = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+$compilerPath = (Resolve-Path -LiteralPath $Compiler).Path
+$python = (Resolve-Path -LiteralPath $PythonRoot).Path
+$packages = (Resolve-Path -LiteralPath $SitePackages).Path
+$tools = (Resolve-Path -LiteralPath $ToolsDir).Path
+$model = (Resolve-Path -LiteralPath (Join-Path $ModelCache 'models--Systran--faster-whisper-base')).Path
+$payload = New-Item -ItemType Directory -Path (Join-Path $OutputDir ('payload-' + [Guid]::NewGuid().ToString('N'))) -Force
+$release = $payload.Parent.FullName
+
+function Copy-Tree([string]$From, [string]$To) {
+    & robocopy.exe $From $To /E /MT:8 /R:1 /W:1 /XD __pycache__ /XF *.pyc /NFL /NDL /NJH /NJS /NP
+    if ($LASTEXITCODE -ge 8) { throw "Dosyalar kopyalanamadı: $From" }
+}
+
+Copy-Tree $python (Join-Path $payload.FullName 'python')
+Copy-Tree $packages (Join-Path $payload.FullName 'python\Lib\site-packages')
+Copy-Tree $model (Join-Path $payload.FullName 'modeller\models--Systran--faster-whisper-base')
+$toolTarget = New-Item -ItemType Directory -Path (Join-Path $payload.FullName 'araclar')
+foreach ($name in @('ffmpeg.exe', 'ffprobe.exe', 'node.exe')) {
+    Copy-Item -LiteralPath (Join-Path $tools $name) -Destination $toolTarget.FullName
+}
+foreach ($name in @('app.py', 'engine.py')) {
+    Copy-Item -LiteralPath (Join-Path $source $name) -Destination $payload.FullName
+}
+
+$csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$launcher = Join-Path $payload.FullName 'Yerel Video Analizi.exe'
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Windows.Forms.dll "/out:$launcher" (Join-Path $PSScriptRoot 'Launcher.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Başlatıcı derlenemedi.' }
+
+$runtime = Join-Path $payload.FullName 'python\python.exe'
+& $runtime -E -B -c 'import tkinter, faster_whisper, yt_dlp'
+if ($LASTEXITCODE -ne 0) { throw 'Paketlenen Python bağımlılıkları yüklenemedi.' }
+
+& $compilerPath "/DPayloadDir=$($payload.FullName)" "/DInstallerVersion=$Version" "/O$release" (Join-Path $PSScriptRoot 'Setup.iss')
+if ($LASTEXITCODE -ne 0) { throw 'Setup.exe derlenemedi.' }
+Get-Item -LiteralPath (Join-Path $release 'Setup.exe')
