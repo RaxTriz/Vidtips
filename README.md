@@ -2,7 +2,7 @@
 
 Vidtips, Windows'ta yerel videolardan ve desteklenen tekil Instagram Reels, YouTube veya TikTok bağlantılarından JPG/PNG kare ve zaman damgalı TXT/SRT transkript üretir.
 
-[Sürüm geçmişi ve yama notları](CHANGELOG.md) · [Üçüncü taraf bileşenleri](THIRD_PARTY.md)
+[Uygulama kullanım kılavuzu](docs/APP-GUIDE.md) · [Sürüm geçmişi ve yama notları](CHANGELOG.md) · [Üçüncü taraf bileşenleri](THIRD_PARTY.md)
 
 ## Windows 11 kurulumu
 
