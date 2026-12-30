@@ -2,6 +2,8 @@
 
 Bu kılavuz Vidtips 1.2.0 ana ekranındaki seçenekleri açıklar.
 
+**1.2.1 ve sonrası:** **Dosya seç…** düğmesi yerel ses dosyalarını da kabul eder. Blerp ses klibi bağlantısını girip **Kuyruğa ekle** dediğinizde Vidtips, Blerp sayfasını tarayıcıda açmayı önerir. Hesabınızda **Download Audio** varsa klibi Blerp’ten indirip MP3 dosyasını Vidtips’te seçin. Ses, arşivdeki `ses/` klasörüne kopyalanır. İsterseniz **TXT / SRT transkript** seçeneğini açabilirsiniz. [Blerp’in indirme kılavuzu](https://blerp.com/blog/post/dmca-free-soundbites-for-content-creation)
+
 ![Vidtips 1.2.0 ana ekranı. Kaynak, sonuç klasörü, video kalitesi, kare ve transkript ayarları ile iş kuyruğu.](images/vidtips-main-window.png)
 
 ## Hızlı başlangıç

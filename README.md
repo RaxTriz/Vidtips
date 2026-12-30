@@ -1,6 +1,6 @@
 # Vidtips
 
-Vidtips, Windows'ta yerel videolardan ve desteklenen tekil Instagram Reels, YouTube veya TikTok bağlantılarından JPG/PNG kare ve zaman damgalı TXT/SRT transkript üretir.
+Vidtips, Windows'ta yerel videolardan ve desteklenen tekil Instagram Reels, YouTube veya TikTok bağlantılarından JPG/PNG kare ve zaman damgalı TXT/SRT transkript üretir. Yerel ses dosyalarını da arşivler ve yazıya döker.
 
 [Uygulama kullanım kılavuzu](docs/APP-GUIDE.md) · [Sürüm geçmişi ve yama notları](CHANGELOG.md) · [Üçüncü taraf bileşenleri](THIRD_PARTY.md)
 
@@ -20,7 +20,7 @@ Whisper modeli ilk kullanıldığında `modeller` klasörüne indirilir. Kurulum
 
 ## Kullanım
 
-1. Video bağlantısını yapıştırın ya da **Video seç…** ile yerel dosyayı seçin. YouTube Shorts, `youtu.be`, Instagram `/reel/` ve `/reels/`, TikTok video ve kısa paylaşım bağlantıları desteklenir.
+1. Video bağlantısını yapıştırın ya da **Dosya seç…** ile yerel video veya ses dosyasını seçin. YouTube Shorts, `youtu.be`, Instagram `/reel/` ve `/reels/`, TikTok video ve kısa paylaşım bağlantıları desteklenir. Blerp bağlantısında Vidtips resmi sayfayı açmayı önerir. Blerp'ten indirdiğiniz klibi yerel ses dosyası olarak seçin.
 2. Kare ve transkript seçeneklerini işaretleyin. Bağlantı için ikisini de kapatırsanız yalnızca video indirilir. İndirme kalitesi için 360p–2160p arasından veya **En yüksek** seçeneğinden seçim yapın. Varsayılan 720p'dir. Seçilen çözünürlük yoksa uygun en yakın düşük seçenek, hepsi daha yüksekse mevcut en düşük seçenek kullanılır. Varsayılan `base` modeli işlemciyi kullanır. Daha hızlı sonuç için `tiny`, daha yüksek doğruluk için `small` deneyebilirsiniz. Dili biliyorsanız **Türkçe** veya **İngilizce** seçin.
 3. **Kuyruğa ekle** düğmesine basın. Birden çok yerel dosyayı tek seferde seçerseniz hepsi aynı seçeneklerle sıraya eklenir. Bekleyen işleri iptal edebilir, hatalı veya iptal edilmiş işleri yeniden deneyebilirsiniz.
 4. **Sonucu aç** ile ilgili videonun arşivine gidin. Varsayılan sonuç konumu uygulamanın kurulu olduğu yerdeki `sonuclar` klasörüdür. **Klasör seç** ile başka bir klasör seçerseniz Vidtips bunu sonraki açılışta hatırlar. Sonuçlar önce yıl ve aya, ardından kaynak adı veya bağlantı kimliği ve işlem zamanına göre ayrılır.
@@ -28,6 +28,7 @@ Whisper modeli ilk kullanıldığında `modeller` klasörüne indirilir. Kurulum
 | Çıktı | İçerik |
 | --- | --- |
 | `video/video.*` | Bağlantıdan indirilen video veya yerel kaynak dosyanın arşiv kopyası |
+| `ses/ses.*` | Yerel ses dosyasının arşiv kopyası |
 | `transkript/transkript.txt` | Başlangıç zaman damgalı konuşma metni |
 | `transkript/transkript.srt` | Başlangıç ve bitiş zamanlarıyla altyazı |
 | `kareler/kare_0001.jpg` veya `.png` | Sıralı kareler, dosya başına en fazla 1.000.000 bayt |

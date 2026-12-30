@@ -2,7 +2,7 @@
   #error Specify /DPayloadDir=<path to the staged application>
 #endif
 #ifndef InstallerVersion
-  #define InstallerVersion "1.2.0"
+  #define InstallerVersion "1.2.1"
 #endif
 
 [Setup]

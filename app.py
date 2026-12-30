@@ -4,11 +4,12 @@ import os
 import queue
 import subprocess
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 from threading import Thread
 from tkinter import filedialog, messagebox, ttk
 
-from engine import (APP_DIR, MODELS, VIDEO_QUALITIES, VIDEO_TYPES, AnalysisError, Job, Transcriber,
+from engine import (APP_DIR, AUDIO_TYPES, MODELS, VIDEO_QUALITIES, VIDEO_TYPES, AnalysisError, BlerpLink, Job, Transcriber,
                     analyze, read_source, remember_results_dir, saved_results_dir)
 from tools_ui import ModelManager, TranscriptEditor
 
@@ -59,10 +60,10 @@ class App:
         row = ttk.Frame(panel)
         row.grid(row=0, sticky="ew")
         row.columnconfigure(0, weight=1)
-        ttk.Label(row, text="Video bağlantısı veya yerel dosya").grid(sticky="w")
+        ttk.Label(row, text="Bağlantı veya yerel video/ses dosyası").grid(sticky="w")
         self.source_entry = ttk.Entry(row, textvariable=self.source)
         self.source_entry.grid(row=1, column=0, sticky="ew", pady=(4, 0))
-        ttk.Button(row, text="Video seç…", command=self.choose_source).grid(row=1, column=1, padx=(8, 0))
+        ttk.Button(row, text="Dosya seç…", command=self.choose_source).grid(row=1, column=1, padx=(8, 0))
         ttk.Label(row, text="Sonuç klasörü").grid(row=2, sticky="w", pady=(12, 0))
         ttk.Entry(row, textvariable=self.target).grid(row=3, column=0, sticky="ew", pady=(4, 0))
         ttk.Button(row, text="Klasör seç…", command=self.choose_target).grid(row=3, column=1, padx=(8, 0))
@@ -145,9 +146,9 @@ class App:
         root.after(80, self.poll)
 
     def choose_source(self):
-        suffixes = " ".join("*" + suffix for suffix in sorted(VIDEO_TYPES))
+        suffixes = " ".join("*" + suffix for suffix in sorted(VIDEO_TYPES | AUDIO_TYPES))
         selected = filedialog.askopenfilenames(
-            parent=self.root, title="Video seç", filetypes=[("Video dosyaları", suffixes)],
+            parent=self.root, title="Video veya ses dosyası seç", filetypes=[("Video ve ses dosyaları", suffixes)],
         )
         if len(selected) == 1:
             self.source.set(selected[0])
@@ -197,8 +198,14 @@ class App:
                     self.vocabulary.get().strip(), DOWNLOAD_QUALITIES[self.download_quality.get()])
                 for source in sources
             ]
-            if any(isinstance(job.source, Path) and not (job.frames or job.transcript) for job in jobs):
+            if any(isinstance(job.source, Path) and job.source.suffix.lower() not in AUDIO_TYPES
+                   and not (job.frames or job.transcript) for job in jobs):
                 raise AnalysisError("Yerel video için en az bir analiz seçeneğini işaretleyin.")
+        except BlerpLink as link:
+            if messagebox.askyesno("Blerp ses klibi", f"{link}\n\nBlerp sayfası açılsın mı?", parent=self.root):
+                if not webbrowser.open(link.url):
+                    messagebox.showinfo("Blerp ses klibi", link.url, parent=self.root)
+            return
         except ValueError:
             messagebox.showwarning("Kare aralığı", "1 ile 3600 arasında tam sayı girin.", parent=self.root)
             return

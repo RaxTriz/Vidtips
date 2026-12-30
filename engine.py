@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 APP_DIR = Path(__file__).resolve().parent
 VIDEO_TYPES = {".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi", ".ts", ".mpeg",
                ".mpg", ".flv", ".ogv", ".wmv", ".3gp", ".mts", ".m2ts"}
+AUDIO_TYPES = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac"}
 MODELS = ("tiny", "base", "small")
 LANGUAGES = {None, "tr", "en"}
 MAX_FRAME_BYTES = 1_000_000
@@ -27,6 +28,12 @@ VIDEO_QUALITIES = (360, 480, 720, 1080, 1440, 2160, None)
 
 class AnalysisError(Exception):
     pass
+
+
+class BlerpLink(AnalysisError):
+    def __init__(self, url):
+        super().__init__("Blerp sayfasında Download Audio seçeneğini kullanın. İnen MP3 dosyasını Vidtips’te açabilirsiniz.")
+        self.url = url
 
 
 @dataclass(frozen=True)
@@ -78,11 +85,11 @@ def read_source(value):
     if value.startswith("https\\://"):
         value = value.replace("\\:", ":", 1).replace("\\.", ".")
     if not value:
-        raise AnalysisError("Bir video bağlantısı girin veya yerel video seçin.")
+        raise AnalysisError("Bir bağlantı girin veya yerel video ya da ses dosyası seçin.")
     if "://" not in value:
         file = Path(value).expanduser()
-        if file.suffix.lower() not in VIDEO_TYPES or not file.is_file():
-            raise AnalysisError("Geçerli bir yerel video dosyası seçin.")
+        if file.suffix.lower() not in VIDEO_TYPES | AUDIO_TYPES or not file.is_file():
+            raise AnalysisError("Geçerli bir yerel video veya ses dosyası seçin.")
         return file.resolve()
 
     try:
@@ -94,6 +101,8 @@ def read_source(value):
         valid = False
     if valid:
         path = url.path
+        if host in {"blerp.com", "www.blerp.com"} and re.fullmatch(r"/soundbites?/[0-9a-fA-F]{24}/?", path):
+            raise BlerpLink(url._replace(query="", fragment="").geturl())
         if host in {"youtube.com", "www.youtube.com", "m.youtube.com"}:
             if ((path == "/watch" and re.search(r"(?:^|&)v=[\w-]+(?:&|$)", url.query))
                     or re.fullmatch(r"/(?:shorts|live)/[\w-]+/?", path)):
@@ -183,7 +192,7 @@ def download(url, folder, ffmpeg, report, quality=720):
     return downloaded
 
 
-def probe(ffprobe, video):
+def probe(ffprobe, video, *, audio_only=False):
     result = subprocess.run(
         [ffprobe, "-v", "error", "-protocol_whitelist", "file", "-show_entries",
          "stream=codec_type,duration:stream_disposition=attached_pic:format=duration",
@@ -192,15 +201,20 @@ def probe(ffprobe, video):
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     if result.returncode:
-        raise AnalysisError(f"Video okunamadı.\n\n{result.stderr.strip()[-1000:]}")
+        label = "Ses dosyası" if audio_only else "Video"
+        raise AnalysisError(f"{label} okunamadı.\n\n{result.stderr.strip()[-1000:]}")
     info = json.loads(result.stdout)
     streams = info.get("streams", [])
     video_stream = next((stream for stream in streams if stream["codec_type"] == "video"
                          and not stream.get("disposition", {}).get("attached_pic")), None)
-    if video_stream is None:
+    audio_stream = next((stream for stream in streams if stream.get("codec_type") == "audio"), None)
+    if audio_only and audio_stream is None:
+        raise AnalysisError("Dosyada ses akışı bulunamadı.")
+    if not audio_only and video_stream is None:
         raise AnalysisError("Dosyada görüntü akışı bulunamadı.")
     duration = None
-    for value in (video_stream.get("duration"), info.get("format", {}).get("duration")):
+    source_stream = audio_stream if audio_only else video_stream
+    for value in (source_stream.get("duration"), info.get("format", {}).get("duration")):
         try:
             seconds = float(value)
         except (TypeError, ValueError):
@@ -208,7 +222,7 @@ def probe(ffprobe, video):
         if math.isfinite(seconds) and seconds > 0:
             duration = seconds
             break
-    return duration, any(stream["codec_type"] == "audio" for stream in streams)
+    return duration, audio_stream is not None
 
 
 def ffmpeg_job(ffmpeg, video, duration, args, label, failure, report):
@@ -344,7 +358,9 @@ def analyze(job, transcriber, progress, output_ready, video_ready=lambda _: None
     if job.video_quality not in VIDEO_QUALITIES:
         raise AnalysisError("İndirme kalitesini kontrol edin.")
     remote = isinstance(job.source, str)
-    if not (remote or job.frames or job.transcript):
+    audio_only = not remote and job.source.suffix.lower() in AUDIO_TYPES
+    frames = job.frames and not audio_only
+    if not (remote or audio_only or frames or job.transcript):
         raise AnalysisError("En az bir analiz seçeneğini işaretleyin.")
     ffmpeg = find_tool("ffmpeg")
     ffprobe = find_tool("ffprobe")
@@ -354,7 +370,7 @@ def analyze(job, transcriber, progress, output_ready, video_ready=lambda _: None
     stages = []
     if remote:
         stages.append("download")
-    if job.frames:
+    if frames:
         stages.append("frames")
     if job.transcript:
         stages.extend(("audio", "whisper"))
@@ -382,14 +398,14 @@ def analyze(job, transcriber, progress, output_ready, video_ready=lambda _: None
     progress(None, "Dosya hazırlanıyor…")
     video = None if remote else job.source
     if video:
-        duration, audio = probe(ffprobe, video)
+        duration, audio = probe(ffprobe, video, audio_only=audio_only)
     now = datetime.now()
     month = job.output_root / now.strftime("%Y-%m")
     month.mkdir(parents=True, exist_ok=True)
     folder = Path(mkdtemp(prefix=archive_prefix(job.source, now), dir=month)).resolve()
     output_ready(folder)
-    videos = folder / "video"
-    videos.mkdir()
+    media = folder / ("ses" if audio_only else "video")
+    media.mkdir()
     metadata = {"source": job.source if remote else job.source.name,
                 "created_at": now.astimezone().isoformat(timespec="seconds")}
     if remote:
@@ -397,19 +413,21 @@ def analyze(job, transcriber, progress, output_ready, video_ready=lambda _: None
     (folder / "kaynak.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
     notes = []
     if remote:
-        video = download(job.source, videos, ffmpeg, for_stage("download"), job.video_quality)
+        video = download(job.source, media, ffmpeg, for_stage("download"), job.video_quality)
         notes.append(f"Video kaydedildi ({video.name})")
-        if job.frames or job.transcript:
+        if frames or job.transcript:
             duration, audio = probe(ffprobe, video)
     else:
-        progress(None, "Video arşive kopyalanıyor…")
-        video = videos / f"video{job.source.suffix.lower()}"
-        with TemporaryDirectory(prefix=".video-", dir=videos) as temp:
+        progress(None, "Ses arşive kopyalanıyor…" if audio_only else "Video arşive kopyalanıyor…")
+        video = media / f"{media.name}{job.source.suffix.lower()}"
+        with TemporaryDirectory(prefix=".medya-", dir=media) as temp:
             pending = Path(temp) / video.name
             shutil.copy2(job.source, pending)
             pending.replace(video)
+        if audio_only:
+            notes.append(f"Ses kaydedildi ({video.name})")
     video_ready(video)
-    if job.frames:
+    if frames:
         notes.append(extract_frames(ffmpeg, video, folder, duration, job.interval, for_stage("frames"),
                                     mode=job.frame_mode, format=job.frame_format, quality=job.quality))
     if job.transcript and audio:

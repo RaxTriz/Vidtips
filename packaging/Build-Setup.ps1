@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)][string]$ToolsDir,
     [string]$ModelCache,
     [string]$OutputDir = (Join-Path $PSScriptRoot '..\dist'),
-    [string]$Version = '1.2.0'
+    [string]$Version = '1.2.1'
 )
 
 $ErrorActionPreference = 'Stop'

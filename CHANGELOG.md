@@ -1,5 +1,17 @@
 # Vidtips sürüm geçmişi
 
+## 1.2.1
+
+### Türkçe
+
+- Blerp ses klibi bağlantıları tanınır ve resmi indirme işlemi için Blerp sayfası açılabilir.
+- MP3, WAV, M4A, OGG, Opus, FLAC ve AAC dosyaları arşivlenebilir. Ses dosyaları isteğe bağlı TXT/SRT transkript üretir ve görüntü karesi adımını atlar.
+
+### English
+
+- Vidtips recognizes Blerp soundbite links and can open the official Blerp page for downloads.
+- MP3, WAV, M4A, OGG, Opus, FLAC, and AAC files can be archived and optionally transcribed to TXT and SRT. Audio files skip frame extraction.
+
 ## 1.2.0
 
 ### Türkçe
